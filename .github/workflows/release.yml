@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release (for example 0.2.2-rc.2); creates tag v<version> on the triggering commit'
+        description: 'Version to release (for example x.y.z); creates tag v<version> on the triggering commit'
         required: true
         type: string
 

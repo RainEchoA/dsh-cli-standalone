@@ -20,9 +20,10 @@ import { fileURLToPath } from 'node:url'
 
 function usage() {
   return `Usage:
-  node scripts/build-standalone.mjs --version <dsh-version> [options]
+  node scripts/build-standalone.mjs [--version <dsh-version>] [options]
 
 Options:
+  --version <version>        dsh version (default: latest Release of this repository)
   --node-version <version>   Bundled Node.js version (default: 24.24.0)
   --platform <linux|win>     Target platform (default: current platform)
   --arch <x64>               Target architecture (default: x64)
@@ -37,6 +38,7 @@ collected by npm on that host; this command does not cross-package Windows files
 
 function parseArgs(argv) {
   const options = {
+    version: 'latest',
     nodeVersion: '24.24.0',
     platform: process.platform === 'win32' ? 'win' : process.platform,
     arch: process.arch,
@@ -65,9 +67,20 @@ function parseArgs(argv) {
     if (!key || index + 1 >= argv.length) throw new Error(`Unknown or incomplete argument: ${arg}\n\n${usage()}`)
     options[key] = argv[++index]
   }
-  if (!options.version) throw new Error(`--version is required\n\n${usage()}`)
-  options.packageSpec ??= `@deepseek-ai/dsh@${options.version}`
   return options
+}
+
+async function resolveVersion(options) {
+  if (options.version === 'latest') {
+    const url = process.env.DSH_RELEASES_JSON_URL || 'https://rainechoa.github.io/dsh-cli-standalone/releases.json'
+    const response = await fetch(url, { headers: { accept: 'application/json' } })
+    if (!response.ok) throw new Error(`Could not read the Release index ${url}: HTTP ${response.status}`)
+    const index = await response.json()
+    if (typeof index.latest !== 'string' || !index.latest) throw new Error(`Release index ${url} has no latest version`)
+    options.version = index.latest
+    console.log(`Resolved latest Release from ${url}: ${options.version}`)
+  }
+  options.packageSpec ??= `@deepseek-ai/dsh@${options.version}`
 }
 
 function assertSupported(options) {
@@ -183,6 +196,7 @@ function copyNodeRuntime(extractDir, distributionName, bundleDir, platform) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2))
+  await resolveVersion(options)
   assertSupported(options)
   const outputDir = resolve(options.outputDir)
   mkdirSync(outputDir, { recursive: true })

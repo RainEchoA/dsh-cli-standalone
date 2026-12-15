@@ -11,12 +11,30 @@ permissions:
   contents: read
 
 env:
-  DSH_VERSION: 0.2.2-rc.1
   NODE_VERSION: 24.24.0
+  DSH_RELEASES_JSON_URL: https://rainechoa.github.io/dsh-cli-standalone/releases.json
 
 jobs:
+  resolve-version:
+    name: Resolve latest Release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Resolve latest Release version
+        id: meta
+        run: |
+          version="$(curl -fsSL "$DSH_RELEASES_JSON_URL" | node -pe 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).latest ?? ""')"
+          if ! printf '%s' "$version" | grep -qE '^[0-9A-Za-z][0-9A-Za-z._-]*$'; then
+            echo "Unsafe or missing Release version: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building latest Release: $version" >> "$GITHUB_STEP_SUMMARY"
+
   package-linux:
     name: package (linux, ubuntu-latest, tar.gz)
+    needs: resolve-version
     timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
@@ -27,11 +45,11 @@ jobs:
       - name: Test release page generator
         run: node tests/release-page-regression.mjs
       - name: Build standalone archive
-        run: node scripts/build-standalone.mjs --version "${{ env.DSH_VERSION }}" --node-version "${{ env.NODE_VERSION }}" --platform linux --output-dir dist
+        run: node scripts/build-standalone.mjs --version "${{ needs.resolve-version.outputs.version }}" --node-version "${{ env.NODE_VERSION }}" --platform linux --output-dir dist
       - name: Verify extracted runtime, fake-system-Node guard, and Web GUI
-        run: node scripts/verify-standalone.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-linux-x64.tar.gz" --version "${{ env.DSH_VERSION }}" --platform linux
+        run: node scripts/verify-standalone.mjs --archive "dist/dsh-v${{ needs.resolve-version.outputs.version }}-linux-x64.tar.gz" --version "${{ needs.resolve-version.outputs.version }}" --platform linux
       - name: Exercise installer success and forced-failure branches
-        run: node tests/installer-regression.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-linux-x64.tar.gz" --version "${{ env.DSH_VERSION }}"
+        run: node tests/installer-regression.mjs --archive "dist/dsh-v${{ needs.resolve-version.outputs.version }}-linux-x64.tar.gz" --version "${{ needs.resolve-version.outputs.version }}"
       - uses: actions/upload-artifact@v4
         with:
           name: standalone-linux-x64
@@ -43,6 +61,7 @@ jobs:
 
   package-win:
     name: package (win, windows-latest, zip)
+    needs: resolve-version
     timeout-minutes: 45
     runs-on: windows-latest
     steps:
@@ -51,11 +70,11 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Build standalone archive
-        run: node scripts/build-standalone.mjs --version "${{ env.DSH_VERSION }}" --node-version "${{ env.NODE_VERSION }}" --platform win --output-dir dist
+        run: node scripts/build-standalone.mjs --version "${{ needs.resolve-version.outputs.version }}" --node-version "${{ env.NODE_VERSION }}" --platform win --output-dir dist
       - name: Verify extracted runtime, fake-system-Node guard, and Web GUI
-        run: node scripts/verify-standalone.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-win-x64.zip" --version "${{ env.DSH_VERSION }}" --platform win
+        run: node scripts/verify-standalone.mjs --archive "dist/dsh-v${{ needs.resolve-version.outputs.version }}-win-x64.zip" --version "${{ needs.resolve-version.outputs.version }}" --platform win
       - name: Exercise installer success and forced-failure branches
-        run: node tests/installer-regression.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-win-x64.zip" --version "${{ env.DSH_VERSION }}"
+        run: node tests/installer-regression.mjs --archive "dist/dsh-v${{ needs.resolve-version.outputs.version }}-win-x64.zip" --version "${{ needs.resolve-version.outputs.version }}"
       - name: Exercise irm/iex one-line installer entry
         run: node tests/installer-irm-regression.mjs
       - uses: actions/upload-artifact@v4
@@ -68,7 +87,7 @@ jobs:
           retention-days: 7
 
   centos8:
-    needs: package-linux
+    needs: [resolve-version, package-linux]
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -78,4 +97,4 @@ jobs:
           name: standalone-linux-x64
           path: dist
       - name: Verify archive on CentOS 8 without preinstalled Node.js
-        run: sh tests/centos8.sh "${{ env.DSH_VERSION }}" "dist/dsh-v${{ env.DSH_VERSION }}-linux-x64.tar.gz"
+        run: sh tests/centos8.sh "${{ needs.resolve-version.outputs.version }}" "dist/dsh-v${{ needs.resolve-version.outputs.version }}-linux-x64.tar.gz"

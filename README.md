@@ -1,12 +1,12 @@
 # dsh-cli-standalone
 
-面向 DeepSeek Harness `dsh` CLI + Web GUI 的独立运行时打包实验。仓库不复制上游 monorepo，而是把指定版本的 `@deepseek-ai/dsh` npm 发布包、生产依赖闭包和固定官方 Node.js 运行时组装成 Linux／Windows 归档。最终用户不需要预装 Node.js、npm、pnpm 或 tsx。
+面向 DeepSeek Harness `dsh` CLI + Web GUI 的独立运行时打包实验。仓库不复制上游 monorepo，而是把本仓库 Release 对应版本的 `@deepseek-ai/dsh` npm 发布包、生产依赖闭包和固定官方 Node.js 运行时组装成 Linux／Windows 归档。最终用户不需要预装 Node.js、npm、pnpm 或 tsx。
 
 > 当前状态：开发验证阶段。GitHub Actions 通过不代表已经覆盖真实生产推理、完整终端交互、所有插件或所有 Windows 版本；具体边界见“验证口径”。
 
-## 平台与固定版本
+## 平台与版本
 
-- dsh：`0.2.2-rc.1`
+- dsh：普通 CI 与本地构建默认读取本仓库最新 Release，不在仓库中写死版本；发布构建仍严格使用 Release 标签对应的版本，保证每个归档可复现
 - Node.js：`24.24.0`，从 `nodejs.org` 下载并核对官方 SHA-256
 - Linux：x86_64、glibc ≥ 2.28
 - Windows：x64、Windows 10 1809／Server 2019 或更新版本
@@ -18,30 +18,33 @@
 
 ```sh
 node scripts/build-standalone.mjs \
-  --version 0.2.2-rc.1 \
   --node-version 24.24.0 \
   --platform linux \
   --output-dir dist
 ```
+
+不传 `--version` 时，构建器读取静态 `releases.json` 顶层的 `latest` 字段，并构建该版本；可通过 `DSH_RELEASES_JSON_URL` 指向镜像或离线副本。需要重建历史版本时才显式传入 `--version x.y.z`。`npm run build:linux` 和 `npm run build:win` 使用相同规则。
 
 Windows 使用 `--platform win`。npm 安装脚本采用项目内白名单并启用 `--strict-allow-scripts`；白名单外出现新的生命周期脚本会使构建失败。构建器还检查 Koffi、node-pty、Linux node-addon-system 的实际文件并运行 `scripts/native-probe.mjs`，不使用“安装命令返回成功”代替原生功能验证。
 
 产物：
 
 ```text
-dsh-v0.2.2-rc.1-linux-x64.tar.gz
-dsh-v0.2.2-rc.1-linux-x64.tar.gz.sha256
+dsh-v<version>-linux-x64.tar.gz
+dsh-v<version>-linux-x64.tar.gz.sha256
 # 或
-dsh-v0.2.2-rc.1-win-x64.zip
-dsh-v0.2.2-rc.1-win-x64.zip.sha256
+dsh-v<version>-win-x64.zip
+dsh-v<version>-win-x64.zip.sha256
 ```
 
 ## 验证实际归档
 
+将命令中的 `x.y.z` 替换为实际构建版本：
+
 ```sh
 node scripts/verify-standalone.mjs \
-  --archive dist/dsh-v0.2.2-rc.1-linux-x64.tar.gz \
-  --version 0.2.2-rc.1 \
+  --archive dist/dsh-vx.y.z-linux-x64.tar.gz \
+  --version x.y.z \
   --platform linux
 ```
 
@@ -88,17 +91,17 @@ irm "$env:DSH_GH_PROXY/https://raw.githubusercontent.com/RainEchoA/dsh-cli-stand
 Release 附带的 `install.ps1` 与仓库内副本等价，直接使用 Release 副本：
 
 ```powershell
-Invoke-WebRequest -UseBasicParsing -OutFile install.ps1 https://github.com/RainEchoA/dsh-cli-standalone/releases/download/v0.2.2-rc.1/install.ps1
-.\install.ps1 -Version 0.2.2-rc.1
+Invoke-WebRequest -UseBasicParsing -OutFile install.ps1 https://github.com/RainEchoA/dsh-cli-standalone/releases/latest/download/install.ps1
+.\install.ps1
 ```
 
 版本解析规则与一行安装相同，`-Version` 可省略（自动解析最新 release）；离线归档可省 `-Version`，版本按文件名推断：
 
 ```powershell
 .\install.ps1                                        # 在线，自动解析最新 release
-.\install.ps1 -Version 0.2.2-rc.1                    # 在线，显式版本
+.\install.ps1 -Version x.y.z                         # 在线，显式版本
 .\install.ps1 -GitHubProxy https://gitproxy.dev      # 在线，走 GitHub 加速代理
-.\install.ps1 -Archive .\dsh-v0.2.2-rc.1-win-x64.zip # 离线，版本从归档名解析
+.\install.ps1 -Archive .\dsh-vx.y.z-win-x64.zip      # 离线，版本从归档名解析
 ```
 
 ### Linux
@@ -106,17 +109,17 @@ Invoke-WebRequest -UseBasicParsing -OutFile install.ps1 https://github.com/RainE
 与 Windows 相同的版本解析规则：`--version` 可省略，不显式指定时读取静态版本索引、排除 dev/alpha，并按 semver 从新到旧探测下载源，取实际可用的最新版；离线归档按文件名推断版本。可以直接使用 Release 附带的安装脚本：
 
 ```sh
-curl -fsSLO https://github.com/RainEchoA/dsh-cli-standalone/releases/download/v0.2.2-rc.1/install.sh
-sh install.sh --version 0.2.2-rc.1
+curl -fsSLO https://github.com/RainEchoA/dsh-cli-standalone/releases/latest/download/install.sh
+sh install.sh
 ```
 
 仓库内的 `install.sh` 与发布产物等价，常用形式：
 
 ```sh
 ./install.sh                                                 # 在线，自动解析最新 release
-./install.sh --version 0.2.2-rc.1                            # 在线，显式版本
+./install.sh --version x.y.z                                 # 在线，显式版本
 ./install.sh --github-proxy https://gitproxy.dev             # 在线，走 GitHub 加速代理
-./install.sh --archive ./dsh-v0.2.2-rc.1-linux-x64.tar.gz    # 离线，版本从归档名解析
+./install.sh --archive ./dsh-vx.y.z-linux-x64.tar.gz         # 离线，版本从归档名解析
 curl -fsSL https://raw.githubusercontent.com/RainEchoA/dsh-cli-standalone/main/install.sh | sh
 ```
 
@@ -126,12 +129,12 @@ curl -fsSL https://raw.githubusercontent.com/RainEchoA/dsh-cli-standalone/main/i
 
 ```sh
 ./install.sh \
-  --archive ./dsh-v0.2.2-rc.1-linux-x64.tar.gz
+  --archive ./dsh-vx.y.z-linux-x64.tar.gz
 ```
 
 ```powershell
 .\install.ps1 `
-  -Archive .\dsh-v0.2.2-rc.1-win-x64.zip
+  -Archive .\dsh-vx.y.z-win-x64.zip
 ```
 
 Linux 默认安装到 `~/.local/share/dsh/versions/<version>`，shim 为 `~/.local/bin/dsh`，必要时更新 `~/.profile`。Windows 默认安装到 `%LOCALAPPDATA%\Programs\dsh`，shim 位于其 `bin\dsh.cmd`，必要时更新用户 PATH；还会生成 Git Bash 可直接调用的无扩展名 shim（`bin\dsh`，bash 不做 PATHEXT 扩展）。
@@ -151,15 +154,15 @@ Windows 默认在桌面和开始菜单「程序」文件夹各创建 `dsh Web.ln
 
 ```sh
 node tests/installer-regression.mjs \
-  --archive dist/dsh-v0.2.2-rc.1-linux-x64.tar.gz \
-  --version 0.2.2-rc.1
+  --archive dist/dsh-vx.y.z-linux-x64.tar.gz \
+  --version x.y.z
 ```
 
 覆盖：缺少校验和、归档被篡改、归档与版本不匹配、路径含空格的有效安装、shim 执行、重复版本拒绝且不删除旧目录、篡改后重装保持旧启动器可用、Linux PATH 写入／Windows 禁止 PATH 修改、旧版本清理提示，以及 Git Bash shim、桌面／开始菜单快捷方式、`-NoShortcut` 和激活后失败回滚。
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml`（main 分支 push、pull request、手动触发）包含：
+`.github/workflows/ci.yml`（main 分支 push、pull request、手动触发）先从静态 `releases.json` 的 `latest` 字段解析一次版本，再由所有构建与验证 job 共用，包含：
 
 - Ubuntu 与 Windows 独立构建、解包验证、Web GUI 请求和安装器正负分支；
 - CentOS 8 容器内无预装 Node.js 的安装与再次解包验证；
@@ -180,7 +183,7 @@ CentOS 8 容器只证明 **glibc 2.28 用户空间兼容性**。容器使用宿�
 - 人工查看：<https://rainechoa.github.io/dsh-cli-standalone/>
 - 程序读取：<https://rainechoa.github.io/dsh-cli-standalone/releases.json>
 
-JSON 包含 `versions` 版本号数组及 `releases` 详细信息，保留所有非草稿 Release（包括 rc/beta 预发布），可供 CNB 等没有公开 Release 查询接口的平台使用。安装脚本已直接消费这份索引：候选版本按 semver 排序后逐个探测 `<base-url>/v<版本>/…sha256`（200 = 镜像已同步，404 = 尚未同步，其余错误硬失败），选中「下载源上可用的最新版」：
+JSON 顶层包含 `latest` 最新版本号、`versions` 版本号数组及 `releases` 详细信息，保留所有非草稿 Release（包括 rc/beta 预发布），可供 CNB 等没有公开 Release 查询接口的平台使用。普通 CI 与本地构建直接读取 `latest`；安装脚本则对 `versions` 候选版本按 semver 排序后逐个探测 `<base-url>/v<版本>/…sha256`（200 = 镜像已同步，404 = 尚未同步，其余错误硬失败），选中「下载源上可用的最新版」，避免镜像同步滞后时安装失败：
 
 ```sh
 curl -fsSL https://rainechoa.github.io/dsh-cli-standalone/releases.json
@@ -193,11 +196,11 @@ curl -fsSL https://rainechoa.github.io/dsh-cli-standalone/releases.json
 发布走 GitHub Actions，不在本机手工上传产物。两种触发方式：
 
 ```sh
-git tag v0.2.2-rc.2
-git push origin v0.2.2-rc.2
+git tag vx.y.z
+git push origin vx.y.z
 ```
 
-或在仓库的 Actions 页面手动运行 `release` 工作流并输入版本号（如 `0.2.2-rc.2`）；手动触发会自动创建 `v<version>` 标签。
+或在仓库的 Actions 页面手动运行 `release` 工作流并输入版本号（如 `x.y.z`）；手动触发会自动创建 `v<version>` 标签。
 
 发布前，工作流会完整执行与 CI 相同的构建与验证（两个平台独立构建、解包验证、Web GUI 请求、安装器正负分支、CentOS 8 容器复验、发布前再次核对 SHA-256），任何一步失败都不会创建 Release。重跑同一版本是安全的：同名资产会被覆盖更新。
 
@@ -210,7 +213,7 @@ install.sh
 install.ps1
 ```
 
-版本号带 `-`（如 `0.2.2-rc.1`）会自动标记为 prerelease。
+版本号带 `-`（如 `x.y.z-rc.1`）会自动标记为 prerelease。
 
 ## 防静默失效约束
 
