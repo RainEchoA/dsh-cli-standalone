@@ -146,8 +146,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git tag "${{ steps.meta.outputs.tag }}" "${GITHUB_SHA}"
-          git push origin "${{ steps.meta.outputs.tag }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "Tag ${{ steps.meta.outputs.tag }} already exists; reusing it without moving the tag"
+          else
+            git tag "${{ steps.meta.outputs.tag }}" "${GITHUB_SHA}"
+            git push origin "${{ steps.meta.outputs.tag }}"
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: standalone-linux-x64
