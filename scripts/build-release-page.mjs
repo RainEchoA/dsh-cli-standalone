@@ -333,6 +333,7 @@ async function main() {
     schemaVersion: 1,
     repository: options.repo,
     generatedAt: new Date().toISOString(),
+    latest: releases[0]?.version ?? null,
     versions: releases.map((release) => release.version),
     releases,
   }

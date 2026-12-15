@@ -58,6 +58,7 @@ try {
   const data = JSON.parse(readFileSync(join(temp, 'releases.json'), 'utf8'))
   assert.equal(data.schemaVersion, 1)
   assert.equal(data.repository, 'example/project')
+  assert.equal(data.latest, data.versions[0])
   assert.equal(data.releases.length, 100)
   assert.equal(data.versions.length, 100)
   assert.equal(data.versions[0], '1.0.0-rc.1"><script>alert(1)</script>')
