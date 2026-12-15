@@ -165,6 +165,8 @@ node tests/installer-regression.mjs \
 - CentOS 8 容器内无预装 Node.js 的安装与再次解包验证；
 - 上传带 SHA-256 的平台归档为 workflow artifact。
 
+CentOS 8 复验只依赖 Linux 构建 job，在 Linux 产物上传后立即开始，与 Windows 构建并行，不等待另一个平台完成。
+
 `.github/workflows/release.yml`（`v*` 标签 push、手动触发）复用同一套构建与验证，全部通过后将产物发布到 GitHub Release，见“发布”。
 
 `.github/workflows/daily-version-scan.yml`（定时每天 21:00 北京时间、手动触发）扫描 npm 上 `@deepseek-ai/dsh` 的最新版本（排除 dev/alpha，semver 优先级取最大）：发现新的**稳定版**时自动触发 `release` 工作流发布（失败次日自动重试）；发现 rc/beta 时创建或更新跟踪 issue 等待人工确认。

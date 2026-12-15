@@ -15,50 +15,60 @@ env:
   NODE_VERSION: 24.24.0
 
 jobs:
-  package:
+  package-linux:
+    name: package (linux, ubuntu-latest, tar.gz)
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux
-            os: ubuntu-latest
-            extension: tar.gz
-          - platform: win
-            os: windows-latest
-            extension: zip
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Test release page generator
-        if: matrix.platform == 'linux'
         run: node tests/release-page-regression.mjs
       - name: Build standalone archive
-        run: node scripts/build-standalone.mjs --version "${{ env.DSH_VERSION }}" --node-version "${{ env.NODE_VERSION }}" --platform "${{ matrix.platform }}" --output-dir dist
+        run: node scripts/build-standalone.mjs --version "${{ env.DSH_VERSION }}" --node-version "${{ env.NODE_VERSION }}" --platform linux --output-dir dist
       - name: Verify extracted runtime, fake-system-Node guard, and Web GUI
-        run: node scripts/verify-standalone.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-${{ matrix.platform }}-x64.${{ matrix.extension }}" --version "${{ env.DSH_VERSION }}" --platform "${{ matrix.platform }}"
+        run: node scripts/verify-standalone.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-linux-x64.tar.gz" --version "${{ env.DSH_VERSION }}" --platform linux
       - name: Exercise installer success and forced-failure branches
-        run: node tests/installer-regression.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-${{ matrix.platform }}-x64.${{ matrix.extension }}" --version "${{ env.DSH_VERSION }}"
-      - name: Exercise irm/iex one-line installer entry
-        if: matrix.platform == 'win'
-        run: node tests/installer-irm-regression.mjs
+        run: node tests/installer-regression.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-linux-x64.tar.gz" --version "${{ env.DSH_VERSION }}"
       - uses: actions/upload-artifact@v4
         with:
-          name: standalone-${{ matrix.platform }}-x64
+          name: standalone-linux-x64
           path: |
             dist/*.tar.gz
             dist/*.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  package-win:
+    name: package (win, windows-latest, zip)
+    timeout-minutes: 45
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Build standalone archive
+        run: node scripts/build-standalone.mjs --version "${{ env.DSH_VERSION }}" --node-version "${{ env.NODE_VERSION }}" --platform win --output-dir dist
+      - name: Verify extracted runtime, fake-system-Node guard, and Web GUI
+        run: node scripts/verify-standalone.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-win-x64.zip" --version "${{ env.DSH_VERSION }}" --platform win
+      - name: Exercise installer success and forced-failure branches
+        run: node tests/installer-regression.mjs --archive "dist/dsh-v${{ env.DSH_VERSION }}-win-x64.zip" --version "${{ env.DSH_VERSION }}"
+      - name: Exercise irm/iex one-line installer entry
+        run: node tests/installer-irm-regression.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-win-x64
+          path: |
             dist/*.zip
             dist/*.zip.sha256
           if-no-files-found: error
           retention-days: 7
 
   centos8:
-    if: always()
-    needs: package
+    needs: package-linux
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
