@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NODE_VERSION: 24.22.2
+  NODE_VERSION: 24.24.0
 
 jobs:
   package:

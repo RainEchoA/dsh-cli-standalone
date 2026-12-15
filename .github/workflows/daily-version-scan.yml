@@ -12,7 +12,7 @@ permissions:
   actions: write # 用于在 npm latest / next 通道出现新版本时 dispatch release 工作流
 
 env:
-  NODE_VERSION: 24.22.2
+  NODE_VERSION: 24.24.0
 
 jobs:
   scan:

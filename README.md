@@ -7,7 +7,7 @@
 ## 平台与固定版本
 
 - dsh：`0.2.2-rc.1`
-- Node.js：`24.22.2`，从 `nodejs.org` 下载并核对官方 SHA-256
+- Node.js：`24.24.0`，从 `nodejs.org` 下载并核对官方 SHA-256
 - Linux：x86_64、glibc ≥ 2.28
 - Windows：x64、Windows 10 1809／Server 2019 或更新版本
 - 不在当前范围：musl、arm64、跨操作系统收集原生二进制、SEA 单文件
@@ -19,7 +19,7 @@
 ```sh
 node scripts/build-standalone.mjs \
   --version 0.2.2-rc.1 \
-  --node-version 24.22.2 \
+  --node-version 24.24.0 \
   --platform linux \
   --output-dir dist
 ```

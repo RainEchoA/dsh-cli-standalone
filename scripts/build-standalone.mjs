@@ -23,7 +23,7 @@ function usage() {
   node scripts/build-standalone.mjs --version <dsh-version> [options]
 
 Options:
-  --node-version <version>   Bundled Node.js version (default: 24.22.2)
+  --node-version <version>   Bundled Node.js version (default: 24.24.0)
   --platform <linux|win>     Target platform (default: current platform)
   --arch <x64>               Target architecture (default: x64)
   --package-spec <spec>      npm package spec (default: @deepseek-ai/dsh@<version>)
@@ -37,7 +37,7 @@ collected by npm on that host; this command does not cross-package Windows files
 
 function parseArgs(argv) {
   const options = {
-    nodeVersion: '24.22.2',
+    nodeVersion: '24.24.0',
     platform: process.platform === 'win32' ? 'win' : process.platform,
     arch: process.arch,
     outputDir: 'dist',

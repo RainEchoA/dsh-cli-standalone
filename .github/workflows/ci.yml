@@ -12,7 +12,7 @@ permissions:
 
 env:
   DSH_VERSION: 0.2.2-rc.1
-  NODE_VERSION: 24.22.2
+  NODE_VERSION: 24.24.0
 
 jobs:
   package:
